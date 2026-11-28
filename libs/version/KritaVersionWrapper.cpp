@@ -10,16 +10,8 @@
 
 QString KritaVersionWrapper::versionString(bool checkGit)
 {
-    QString kritaVersion = QStringLiteral(KRITA_VERSION_STRING);
-    QString version = kritaVersion;
-
-    if (checkGit) {
-#ifdef KRITA_GIT_SHA1_STRING
-        QString gitVersion = QStringLiteral(KRITA_GIT_SHA1_STRING);
-        version = QStringLiteral("%1 (git %2)").arg(kritaVersion, gitVersion);
-#endif
-    }
-    return version;
+    Q_UNUSED(checkGit);
+    return QStringLiteral(KRITA_VERSION_STRING);
 }
 
 bool KritaVersionWrapper::isDevelopersBuild()

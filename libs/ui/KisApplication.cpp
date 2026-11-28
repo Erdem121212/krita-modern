@@ -585,6 +585,9 @@ bool KisApplication::start(const KisApplicationArguments &args)
         qApp->setPalette(darkPal);
     }
 
+    // Ensure every window uses the Draworever application icon
+    qApp->setWindowIcon(QIcon(QStringLiteral(":/modern-ui/draworever-icon.png")));
+
     // Apply subtle modern rounded styling that adapts to the active Krita palette
     qApp->setStyleSheet(QStringLiteral(
         "QPushButton, QToolButton {"
@@ -914,10 +917,19 @@ bool KisApplication::start(const KisApplicationArguments &args)
         return false;
     }
 
-    // Ensure all installed brush bundles are enabled by default on first launch of 1.0.3
+    // Reset layout to Default on every version update so old configs don't break UI,
+    // and ensure high-quality anti-aliased canvas rendering (non-pixelated)
     {
         KConfigGroup drawGrp(KSharedConfig::openConfig(), "Draworever");
-        // Ensure high-quality anti-aliased canvas rendering (non-pixelated)
+        const QString appVer = qApp->applicationVersion();
+        if (drawGrp.readEntry("LastLayoutVersion", QString()) != appVer) {
+            KConfigGroup winStateGrp(KSharedConfig::openConfig(), "MainWindow");
+            winStateGrp.deleteEntry("State");
+            KConfigGroup kritaGrp(KSharedConfig::openConfig(), "krita");
+            kritaGrp.writeEntry("CurrentWorkspace", QStringLiteral("Default"));
+            drawGrp.writeEntry("LastLayoutVersion", appVer);
+            drawGrp.sync();
+        }
         if (!drawGrp.readEntry("OptimizeSmoothDrawing104", false)) {
             KisConfig smoothCfg(false);
             smoothCfg.setOpenGLFilteringMode(3); // High Quality / Trilinear

@@ -43,9 +43,9 @@ KisSplashScreen::KisSplashScreen(int height, QWidget *parent, Qt::WindowFlags f)
     : QWidget(parent, f)
       , m_versionHtml(qApp->applicationVersion().toHtmlEscaped())
 {
-    setWindowTitle(i18n("Krita"));
+    setWindowTitle(QStringLiteral("Draworever"));
 #ifndef Q_OS_MACOS
-    setWindowIcon(KisIconUtils::loadIcon("krita-branding"));
+    setWindowIcon(QIcon(QStringLiteral(":/modern-ui/draworever-icon.png")));
 #endif
 
     setLayout(new QVBoxLayout());
@@ -61,6 +61,7 @@ KisSplashScreen::KisSplashScreen(int height, QWidget *parent, Qt::WindowFlags f)
     addDropShadow(m_loadingTextLabel);
 
     m_brandingSvg = new QSvgWidget(QStringLiteral(":/krita-branding.svgz"), m_lblSplash);
+    m_brandingSvg->hide();
     m_bannerSvg = new QSvgWidget(QStringLiteral(":/splash/banner.svg"), m_lblSplash);
     addDropShadow(m_bannerSvg);
 

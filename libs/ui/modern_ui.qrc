@@ -4,5 +4,9 @@
         <file alias="chevron-down.svg">modern-ui/chevron-down.svg</file>
         <file alias="chevron-up.svg">modern-ui/chevron-up.svg</file>
         <file alias="check.svg">modern-ui/check.svg</file>
+        <file alias="gtk-new.svg">modern-ui/gtk-new.svg</file>
+        <file alias="gtk-open.svg">modern-ui/gtk-open.svg</file>
+        <file alias="import-modern.svg">modern-ui/import-modern.svg</file>
+        <file alias="draworever-icon.png">modern-ui/draworever-icon.png</file>
     </qresource>
 </RCC>

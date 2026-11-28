@@ -739,11 +739,11 @@ KisMainWindow::KisMainWindow(QUuid uuid)
         dlg.exec();
     });
 
-    // Far-right Export button on MenuBar (visible when a canvas is active)
-    QPushButton *exportBtn = new QPushButton(KisIconUtils::loadIcon(QStringLiteral("document-export")), i18n("Export"), menuBar());
+    // Far-right Import button on MenuBar (visible when a canvas is active)
+    QPushButton *exportBtn = new QPushButton(QIcon(QStringLiteral(":/modern-ui/import-modern.svg")), QStringLiteral("Import"), menuBar());
     exportBtn->setStyleSheet(QStringLiteral(
-        "QPushButton { background-color: #3b82f6; color: #ffffff; border: none; border-radius: 6px; padding: 3px 12px; margin: 2px 6px; font-weight: bold; }"
-        "QPushButton:hover { background-color: #2563eb; }"
+        "QPushButton { background-color: #ffffff; color: #0f1117; border: 1px solid #d1d5db; border-radius: 7px; padding: 3px 12px; margin: 2px 6px; font-family: \"Inter\", \"Segoe UI\", sans-serif; font-size: 12px; font-weight: 500; }"
+        "QPushButton:hover { background-color: #e5e7eb; }"
     ));
     exportBtn->setVisible(false);
     connect(exportBtn, &QPushButton::clicked, this, [this]() {

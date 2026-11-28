@@ -17,6 +17,7 @@
 #include <QNetworkAccessManager>
 #include <QEventLoop>
 #include <QDomDocument>
+#include <QRandomGenerator>
 
 #include "KisRemoteFileFetcher.h"
 #include "kactioncollection.h"
@@ -143,8 +144,22 @@ KisWelcomePageWidget::KisWelcomePageWidget(QWidget *parent)
 {
     setupUi(this);
 
-    // Modernize welcome page: remove news, community links, and rename Start header
-    startTitleLabel->setText(i18n("A new drawing generates motivation"));
+    // Modernize welcome page: randomized title, remove news, community links, and rename Recent section
+    {
+        static const char *const kTitles[] = {
+            "Your workshop is here!",
+            "Create a canvas.. NOW!",
+            "Fun fact : This is buttons do something funny!",
+            "Open a music.",
+            "Oh.",
+            "Okay but ok.",
+            "I dont know what to draw here ok.."
+        };
+        const int idx = QRandomGenerator::global()->bounded(7);
+        startTitleLabel->setText(QString::fromUtf8(kTitles[idx]));
+    }
+    recentDocumentsLabel->setText(QStringLiteral("Your masterpieces"));
+    labelSupportText->hide();
     widgetRight->hide();
     helpTitleLabel->hide();
     manualLink->hide();
@@ -364,8 +379,12 @@ void KisWelcomePageWidget::slotUpdateThemeColors()
     blendedStyle = blendedStyle + "\nQPushButton { padding: 10px }";
 #endif
 
-    newFileLink->setStyleSheet(blendedStyle);
-    openFileLink->setStyleSheet(blendedStyle);
+    const QString actionCardStyle = QStringLiteral(
+        "QToolButton { background-color: #1c1f2b; color: #f5f7fa; border: 1px solid #2b2f40; border-radius: 8px; padding: 6px 12px; }"
+        "QToolButton:hover { background-color: #25293a; border-color: #3b82f6; color: #ffffff; }"
+    );
+    newFileLink->setStyleSheet(actionCardStyle);
+    openFileLink->setStyleSheet(actionCardStyle);
 
     // make drop area QFrame have a dotted line
     dropFrameBorder->setObjectName("dropAreaIndicator");
@@ -387,8 +406,8 @@ void KisWelcomePageWidget::slotUpdateThemeColors()
     newFileLinkShortcut->setFont(shortcutFont);
     openFileShortcut->setFont(shortcutFont);
 
-    openFileLink->setIcon(KisIconUtils::loadIcon("document-open"));
-    newFileLink->setIcon(KisIconUtils::loadIcon("document-new"));
+    openFileLink->setIcon(QIcon(QStringLiteral(":/modern-ui/gtk-open.svg")));
+    newFileLink->setIcon(QIcon(QStringLiteral(":/modern-ui/gtk-new.svg")));
 
     btnNewsOptions->setIcon(KisIconUtils::loadIcon("view-choose"));
     btnNewsOptions->setFlat(true);

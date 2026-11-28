@@ -369,13 +369,77 @@ KisCustomImageWidget::KisCustomImageWidget(QWidget* parent, const QString& image
     connect(chkAdvanced, SIGNAL(toggled(bool)), this, SLOT(toggleAdvancedOptions(bool)));
 
     if (QVBoxLayout *mainLayout = qobject_cast<QVBoxLayout*>(layout())) {
-        mainLayout->insertWidget(0, preview);
-        int btnIdx = mainLayout->indexOf(newDialogConfirmationButtonBox);
-        if (btnIdx >= 0) {
-            mainLayout->insertWidget(btnIdx, chkAdvanced);
-        } else {
-            mainLayout->addWidget(chkAdvanced);
+        // Right-side square device/screen template cards
+        QWidget *templatesPanel = new QWidget(this);
+        QVBoxLayout *tpVBox = new QVBoxLayout(templatesPanel);
+        tpVBox->setContentsMargins(10, 0, 0, 0);
+        tpVBox->setSpacing(8);
+
+        QLabel *tpTitle = new QLabel(i18n("Templates"), templatesPanel);
+        QFont tpFont = tpTitle->font();
+        tpFont.setPointSize(10);
+        tpFont.setWeight(QFont::Medium);
+        tpTitle->setFont(tpFont);
+        tpTitle->setStyleSheet(QStringLiteral("color: #c4c9d8;"));
+        tpVBox->addWidget(tpTitle);
+
+        QGridLayout *tpGrid = new QGridLayout();
+        tpGrid->setSpacing(8);
+
+        struct PresetCard { const char *name; int w; int h; };
+        const PresetCard presets[] = {
+            {"iPad Generic", 2048, 2732},
+            {"Android Generic", 1080, 2400},
+            {"iPhone Generic", 1179, 2556},
+            {"Old iPhone Generic", 750, 1334},
+            {"Desktop", 1920, 1080},
+            {"Square 1:1", 2048, 2048},
+        };
+        for (int idx = 0; idx < 6; ++idx) {
+            const PresetCard &pc = presets[idx];
+            QPushButton *card = new QPushButton(
+                QStringLiteral("%1\n%2 × %3").arg(QLatin1String(pc.name)).arg(pc.w).arg(pc.h),
+                templatesPanel);
+            card->setFixedSize(118, 84);
+            card->setCursor(Qt::PointingHandCursor);
+            card->setStyleSheet(QStringLiteral(
+                "QPushButton { background-color: #181a24; color: #f5f7fa; border: 1px solid #2b2f40; border-radius: 10px; font-size: 11px; font-weight: 500; text-align: center; padding: 6px; }"
+                "QPushButton:hover { background-color: #222636; border-color: #3b82f6; }"
+                "QPushButton:pressed { background-color: #3b82f6; color: #ffffff; }"
+            ));
+            const int w = pc.w;
+            const int h = pc.h;
+            connect(card, &QPushButton::clicked, this, [this, w, h]() {
+                cmbWidthUnit->setCurrentIndex(0);
+                cmbHeightUnit->setCurrentIndex(0);
+                doubleWidth->setValue(w);
+                doubleHeight->setValue(h);
+            });
+            tpGrid->addWidget(card, idx / 2, idx % 2);
         }
+        tpVBox->addLayout(tpGrid);
+        tpVBox->addStretch();
+
+        // Arrange left New Canvas controls + right Templates panel side by side
+        QVBoxLayout *leftCol = new QVBoxLayout();
+        leftCol->addWidget(preview);
+        while (mainLayout->count() > 0) {
+            QLayoutItem *item = mainLayout->takeAt(0);
+            if (item->widget() == newDialogConfirmationButtonBox) {
+                delete item;
+                break;
+            }
+            leftCol->addItem(item);
+        }
+
+        QHBoxLayout *splitRow = new QHBoxLayout();
+        splitRow->setSpacing(14);
+        splitRow->addLayout(leftCol, 1);
+        splitRow->addWidget(templatesPanel, 0);
+
+        mainLayout->addLayout(splitRow, 1);
+        mainLayout->addWidget(chkAdvanced);
+        mainLayout->addWidget(newDialogConfirmationButtonBox);
     }
     toggleAdvancedOptions(false);
 }
@@ -495,8 +559,7 @@ void KisCustomImageWidget::createImage()
         const QMessageBox::StandardButton answer = QMessageBox::warning(
             this,
             i18n("Low Resolution Warning"),
-            i18n("This canvas is very small (%1 x %2 px), so your brush strokes may look pixelated! Are you sure you want to continue? (Great for pixel art, though!)",
-                 pxW, pxH),
+            QStringLiteral("The canvas is too small. Good for pixel art but for normal art it can cause Pixelated lines."),
             QMessageBox::Yes | QMessageBox::Cancel,
             QMessageBox::Cancel);
         if (answer != QMessageBox::Yes) {
@@ -508,7 +571,7 @@ void KisCustomImageWidget::createImage()
         const QMessageBox::StandardButton answer = QMessageBox::warning(
             this,
             i18n("Huge Canvas Warning"),
-            QStringLiteral("Hey buddy the bigger resolution , the lower performance!! Be careful.. You may crash your PC with that big resolution! Well i cant give guarantee if yours an good PC:.. Idk.. yeah."),
+            QStringLiteral("Your canvas is too big! Make it more smaller otherwise your PC can crash! But if you dont agree ok! I am not responsible for your PC freezing tho!"),
             QMessageBox::Yes | QMessageBox::Cancel,
             QMessageBox::Cancel);
         if (answer != QMessageBox::Yes) {
