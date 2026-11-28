@@ -8,4 +8,4 @@
 # Patch files must be checked out in CRLF on Windows for patch to work
 *.patch text=auto
 *.diff text=auto
-updater/updates.txt text eol=crlf
+updater/updates.txt -text
