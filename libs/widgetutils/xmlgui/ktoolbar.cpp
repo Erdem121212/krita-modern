@@ -522,7 +522,7 @@ void KisToolBar::Private::slotAppearanceChanged()
 Qt::ToolButtonStyle KisToolBar::Private::toolButtonStyleSetting()
 {
     KConfigGroup group(KSharedConfig::openConfig(), "Toolbar style");
-    const QString fallback = KisToolBar::Private::toolButtonStyleToString(Qt::ToolButtonTextBesideIcon);
+    const QString fallback = KisToolBar::Private::toolButtonStyleToString(Qt::ToolButtonIconOnly);
     return KisToolBar::Private::toolButtonStyleFromString(group.readEntry("ToolButtonStyle", fallback));
 }
 
@@ -533,7 +533,7 @@ void KisToolBar::Private::loadKDESettings()
     if (isMainToolBar) {
         toolButtonStyleSettings[Level_KDEDefault] = toolButtonStyleSetting();
     } else {
-        const QString fallBack = toolButtonStyleToString(Qt::ToolButtonTextBesideIcon);
+        const QString fallBack = toolButtonStyleToString(Qt::ToolButtonIconOnly);
         KConfigGroup group(KSharedConfig::openConfig(), "Toolbar style");
         const QString value = group.readEntry("ToolButtonStyleOtherToolbars", fallBack);
         toolButtonStyleSettings[Level_KDEDefault] = KisToolBar::Private::toolButtonStyleFromString(value);

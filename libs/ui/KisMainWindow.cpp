@@ -900,6 +900,7 @@ KisMainWindow::KisMainWindow(QUuid uuid)
         }
         for (QToolBar *tb : findChildren<QToolBar*>()) {
             if (tb->objectName() == QLatin1String("draworeverQuickSidebar")) continue;
+            tb->setToolButtonStyle(Qt::ToolButtonIconOnly);
             if (KisToolBar *ktb = qobject_cast<KisToolBar*>(tb)) {
                 ktb->setIconDimensions(14);
             } else {
@@ -917,6 +918,7 @@ KisMainWindow::KisMainWindow(QUuid uuid)
         for (QToolBar *tb : findChildren<QToolBar*>()) {
             if (tb == quickSidebar) continue;
             tb->setMovable(editableTopBar);
+            tb->setToolButtonStyle(Qt::ToolButtonIconOnly);
             if (KisToolBar *ktb = qobject_cast<KisToolBar*>(tb)) {
                 ktb->setIconDimensions(14);
             } else {

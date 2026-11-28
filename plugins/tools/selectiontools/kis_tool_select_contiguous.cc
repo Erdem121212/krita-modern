@@ -160,7 +160,7 @@ void KisToolSelectContiguous::beginPrimaryAction(KoPointerEvent *event)
     KoColor contiguousSelectionBoundaryColor = m_contiguousSelectionBoundaryColor;
     int threshold = m_threshold;
     int opacitySpread = m_opacitySpread;
-    int closeGap = m_closeGap;
+    int closeGap = qBound(4, qMax(image()->width(), image()->height()) / 300, 14);
     bool useSelectionAsBoundary = m_useSelectionAsBoundary;
     bool antiAlias = antiAliasSelection();
     int grow = growSelection();

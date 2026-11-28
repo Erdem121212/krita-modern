@@ -362,9 +362,9 @@ void KisToolFill::addFillingOperation(const QVector<QPoint> &seedPoints)
                                             : (qFuzzyCompare(m_resourcesSnapshot->opacity(), OPACITY_OPAQUE_F) &&
                                                m_resourcesSnapshot->compositeOpId() == COMPOSITE_OVER);
 
-        // Automatic resolution-aware Gap Recognition (3px..10px) with no manual slider needed
+        // Automatic resolution-aware Gap Recognition (4px..14px) always enabled across updates
         const int maxDim = qMax(image()->width(), image()->height());
-        const int autoCloseGap = qBound(3, maxDim / 450, 10);
+        const int autoCloseGap = qBound(4, maxDim / 300, 14);
 
         const bool useFastMode = !m_resourcesSnapshot->activeSelection() &&
                                  blendingOptionsAreNoOp &&
@@ -918,7 +918,7 @@ void KisToolFill::loadConfiguration()
     m_opacitySpread = m_configGroup.readEntry<int>("opacitySpread", 100);
     m_closeGap = m_configGroup.readEntry<int>("closeGapAmount", 4);
     m_useSelectionAsBoundary = m_configGroup.readEntry<bool>("useSelectionAsBoundary", true);
-    m_antiAlias = m_configGroup.readEntry<bool>("antiAlias", false);
+    m_antiAlias = m_configGroup.readEntry<bool>("antiAlias", true);
     m_sizemod = m_configGroup.readEntry<int>("growSelection", 0);
     m_stopGrowingAtDarkestPixel = m_configGroup.readEntry<bool>("stopGrowingAtDarkestPixel", false);
     m_feather = m_configGroup.readEntry<int>("featherAmount", 0);
@@ -1283,7 +1283,7 @@ void KisToolFill::slot_buttonReset_clicked()
     m_sliderSpread->setValue(100);
     m_sliderCloseGap->setValue(4);
     m_checkBoxSelectionAsBoundary->setChecked(true);
-    m_checkBoxAntiAlias->setChecked(false);
+    m_checkBoxAntiAlias->setChecked(true);
     m_sliderGrow->setValue(0);
     m_buttonStopGrowingAtDarkestPixel->setChecked(false);
     m_sliderFeather->setValue(0);

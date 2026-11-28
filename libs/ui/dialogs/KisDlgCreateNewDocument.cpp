@@ -38,6 +38,8 @@ KisDlgCreateNewDocument::KisDlgCreateNewDocument(QWidget* parent)
 
     connect(this, SIGNAL(documentSelected(KisDocument*)), KisPart::instance(), SLOT(startCustomDocument(KisDocument*)));
     connect(this, SIGNAL(openTemplate(QUrl)), KisPart::instance(), SLOT(openTemplate(QUrl)));
+
+    selectItem("Custom Document");
 }
 
 void KisDlgCreateNewDocument::SelectPage(Page page)

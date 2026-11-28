@@ -11,16 +11,16 @@
 ;   2. Update Version, URL, Size (exact bytes), SHA256, and FilePath/RegistryKey below.
 ;   3. Commit & push this file (or upload it to the release).
 
-[Draworever-1.0.3]
-Name = Draworever 1.0.3
-ProductVersion = 1.0.3.0
-URL = https://github.com/Erdem121212/krita-modern/releases/download/v1.0.3/Draworever-1.0.3-Setup.exe
+[Draworever-1.0.4]
+Name = Draworever 1.0.4
+ProductVersion = 1.0.4.0
+URL = https://github.com/Erdem121212/krita-modern/releases/download/v1.0.4/Draworever-1.0.4-Setup.exe
 Size = 0
 SHA256 = REPLACE_WITH_EXACT_SHA256_HASH_OF_INSTALLER
-ServerFileName = Draworever-1.0.3-Setup.exe
+ServerFileName = Draworever-1.0.4-Setup.exe
 Flags = Critical
 RegistryKey = HKLM\Software\Draworever\Version
-Version = 1.0.3.0
-Description = Draworever 1.0.3
-Feature = Brush bundle toggles in Brushes dialog, all brushes enabled by default
-BugFix = Stability and UI polish
+Version = 1.0.4.0
+Description = Draworever 1.0.4
+Feature = Always-on automatic Gap Recognition (Fill & Magic Wand), clean New Canvas dialog, smooth high-quality rendering
+BugFix = Remove stray top toolbar text ellipsis (,,,) and enable anti-aliased fills by default

@@ -114,14 +114,9 @@ KisOpenPane::KisOpenPane(QWidget *parent, const QStringList& mimeFilter, const Q
 {
     d->setupUi(this);
 
-    // Compact icon-only sidebar for template categories
-    d->m_sectionList->setFixedWidth(56);
-    d->m_sectionList->setIconSize(QSize(26, 26));
-    d->m_sectionList->setIndentation(0);
-    d->m_sectionList->setStyleSheet(QStringLiteral(
-        "QTreeWidget { padding: 4px; border-radius: 8px; }"
-        "QTreeWidget::item { padding: 6px; border-radius: 6px; margin: 2px 0; }"
-    ));
+    // Hide sidebar selector so only New Canvas content is shown
+    d->m_sectionList->setFixedWidth(0);
+    d->m_sectionList->hide();
 
     m_mimeFilter = mimeFilter;
 

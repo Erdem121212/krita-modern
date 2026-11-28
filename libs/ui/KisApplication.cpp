@@ -917,6 +917,14 @@ bool KisApplication::start(const KisApplicationArguments &args)
     // Ensure all installed brush bundles are enabled by default on first launch of 1.0.3
     {
         KConfigGroup drawGrp(KSharedConfig::openConfig(), "Draworever");
+        // Ensure high-quality anti-aliased canvas rendering (non-pixelated)
+        if (!drawGrp.readEntry("OptimizeSmoothDrawing104", false)) {
+            KisConfig smoothCfg(false);
+            smoothCfg.setOpenGLFilteringMode(3); // High Quality / Trilinear
+            smoothCfg.setUseOpenGLTextureBuffer(true);
+            drawGrp.writeEntry("OptimizeSmoothDrawing104", true);
+            drawGrp.sync();
+        }
         if (!drawGrp.readEntry("AllBrushesActivated103", false)) {
             if (KisStorageModel *sm = KisStorageModel::instance()) {
                 for (int i = 0; i < sm->rowCount(); ++i) {
