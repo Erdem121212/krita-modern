@@ -8,6 +8,7 @@
 #include "KisView.h"
 #include "KisLiveSessionManager.h"
 #include <kis_paintop_preset.h>
+#include <kis_paintop_settings.h>
 #include <QElapsedTimer>
 
 #include "KisView_p.h"
