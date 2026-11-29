@@ -913,6 +913,29 @@ bool KisApplication::start(const KisApplicationArguments &args)
     // Load all resources
     setSplashScreenLoadingText(i18n("Loading resources..."));
     processEvents();
+
+    // Sync any newly added built-in .bundle packs into the user resource folder on updates
+    {
+        const QString userResDir = KisConfig(true).readEntry<QString>(
+            "ResourceDirectory",
+            QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+        QDir().mkpath(userResDir);
+        QStringList bundleDirs = QStandardPaths::locateAll(
+            QStandardPaths::GenericDataLocation, QStringLiteral("krita/bundles"), QStandardPaths::LocateDirectory);
+        bundleDirs << (QCoreApplication::applicationDirPath() + QStringLiteral("/../share/krita/bundles"));
+        for (const QString &bdir : qAsConst(bundleDirs)) {
+            QDir dir(bdir);
+            if (!dir.exists()) continue;
+            const QStringList bundles = dir.entryList({QStringLiteral("*.bundle")}, QDir::Files);
+            for (const QString &bname : bundles) {
+                const QString dst = userResDir + QLatin1Char('/') + bname;
+                if (!QFile::exists(dst)) {
+                    QFile::copy(dir.filePath(bname), dst);
+                }
+            }
+        }
+    }
+
     if (!registerResources()) {
         return false;
     }
@@ -937,7 +960,7 @@ bool KisApplication::start(const KisApplicationArguments &args)
             drawGrp.writeEntry("OptimizeSmoothDrawing104", true);
             drawGrp.sync();
         }
-        if (!drawGrp.readEntry("AllBrushesActivated103", false)) {
+        if (drawGrp.readEntry("SyncedBundlesVersion", QString()) != appVer) {
             if (KisStorageModel *sm = KisStorageModel::instance()) {
                 for (int i = 0; i < sm->rowCount(); ++i) {
                     const QModelIndex idx = sm->index(i, 0);
@@ -948,6 +971,7 @@ bool KisApplication::start(const KisApplicationArguments &args)
                     }
                 }
             }
+            drawGrp.writeEntry("SyncedBundlesVersion", appVer);
             drawGrp.writeEntry("AllBrushesActivated103", true);
             drawGrp.sync();
         }
@@ -959,6 +983,22 @@ bool KisApplication::start(const KisApplicationArguments &args)
             hideSplashScreen();
             KisFirstRunWizard wizard;
             wizard.exec();
+        } else {
+            KConfigGroup drawGrp(KSharedConfig::openConfig(), "Draworever");
+            if (!drawGrp.readEntry("LivePromptShown", false)) {
+                hideSplashScreen();
+                const QMessageBox::StandardButton ans = QMessageBox::question(
+                    nullptr,
+                    QStringLiteral("Update Configuration"),
+                    QStringLiteral("Would you like to download and enable Draworever Live components from GitHub?"),
+                    QMessageBox::Yes | QMessageBox::No,
+                    QMessageBox::Yes);
+                drawGrp.writeEntry("LivePromptShown", true);
+                drawGrp.sync();
+                if (ans == QMessageBox::Yes) {
+                    KisFirstRunWizard::installLiveComponents(nullptr);
+                }
+            }
         }
         // show a mainWindow asap, if we want that
         setSplashScreenLoadingText(i18n("Loading Main Window..."));

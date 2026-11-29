@@ -444,10 +444,16 @@ void KisWelcomePageWidget::slotUpdateThemeColors()
     poweredByKDELink->setText(QString("<a style=\"color: " + blendedColor.name() + " \" href=\"https://userbase.kde.org/What_is_KDE\">")
                               .append(i18n("Powered by KDE")).append("</a>"));
 
-    const QColor frameColor = KisPaintingTweaks::blendColors(textColor, backgroundColor, 0.1);
-    const QString &frameQss = "{border: 1px solid " + frameColor.name() + "}";
-    recentDocsStackedWidget->setStyleSheet("QStackedWidget#recentDocsStackedWidget" + frameQss);
-    newsFrame->setStyleSheet("QFrame#newsFrame" + frameQss);
+    const QColor frameColor = KisPaintingTweaks::blendColors(textColor, backgroundColor, 0.15);
+    recentDocsStackedWidget->setStyleSheet(QStringLiteral(
+        "QStackedWidget#recentDocsStackedWidget { border: 1px solid %1; border-radius: 12px; background-color: #121319; padding: 6px; }"
+    ).arg(frameColor.name()));
+    recentDocumentsListView->setStyleSheet(QStringLiteral(
+        "QListView { background: transparent; border: none; border-radius: 10px; color: %1; }"
+        "QListView::item { border-radius: 8px; padding: 4px; margin: 2px; background-color: #161822; }"
+        "QListView::item:hover { background-color: #1f2332; }"
+    ).arg(blendedColor.name()));
+    newsFrame->setStyleSheet("QFrame#newsFrame { border: 1px solid " + frameColor.name() + "; border-radius: 10px; }");
 
     // show the dev version labels, if dev version is detected
     showDevVersionHighlight();

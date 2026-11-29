@@ -906,7 +906,7 @@ KisMainWindow::KisMainWindow(QUuid uuid)
             } else {
                 tb->setIconSize(QSize(14, 14));
             }
-            tb->setMaximumHeight(28);
+            tb->setMaximumHeight(32);
         }
     });
 
@@ -924,7 +924,7 @@ KisMainWindow::KisMainWindow(QUuid uuid)
             } else {
                 tb->setIconSize(QSize(14, 14));
             }
-            tb->setMaximumHeight(28);
+            tb->setMaximumHeight(32);
             if (!addedZoomToTop && tb->objectName() == QLatin1String("mainToolBar")) {
                 addedZoomToTop = true;
                 if (QAction *zIn = actionCollection()->action(QStringLiteral("view_zoom_in"))) tb->addAction(zIn);

@@ -20,6 +20,7 @@
 #include "kis_icon_utils.h"
 #include <kis_canvas_resource_provider.h>
 #include <KoTriangleColorSelector.h>
+#include <KoColorSpaceRegistry.h>
 #include "KoColorDisplayRendererInterface.h"
 #include <KisVisualColorSelector.h>
 #include <kis_config_notifier.h>
@@ -87,6 +88,182 @@ public:
 
 private:
     bool m_dragging;
+};
+
+class PopupModernColorSelector : public KisColorSelectorInterface
+{
+public:
+    PopupModernColorSelector(const KoColorDisplayRendererInterface *displayRenderer, QWidget *parent = nullptr)
+        : KisColorSelectorInterface(parent)
+        , m_displayRenderer(displayRenderer)
+        , m_cs(KoColorSpaceRegistry::instance()->rgb8())
+    {
+        setMouseTracking(true);
+        setAcceptTabletEvents(true);
+        m_currentColor = KoColor(Qt::white, m_cs);
+    }
+
+    void setDisplayRenderer(const KoColorDisplayRendererInterface *displayRenderer) override
+    {
+        m_displayRenderer = displayRenderer;
+        update();
+    }
+
+    KoColor getCurrentColor() const override
+    {
+        return m_currentColor;
+    }
+
+    void slotSetColor(const KoColor &c) override
+    {
+        m_currentColor = c;
+        QColor qc = m_displayRenderer ? m_displayRenderer->toQColor(c) : c.toQColor();
+        qreal h = 0, s = 0, v = 0;
+        qc.getHsvF(&h, &s, &v);
+        if (h >= 0.0) m_hue = h;
+        m_sat = qBound(0.0, s, 1.0);
+        m_val = qBound(0.0, v, 1.0);
+        update();
+    }
+
+    void slotSetColorSpace(const KoColorSpace *cs) override
+    {
+        if (cs) {
+            m_cs = cs;
+            m_currentColor.convertTo(m_cs);
+            update();
+        }
+    }
+
+protected:
+    QRectF svRect() const
+    {
+        return QRectF(4.0, 4.0, width() - 8.0, qMax(40.0, height() - 28.0));
+    }
+
+    QRectF hueRect() const
+    {
+        const QRectF sv = svRect();
+        return QRectF(4.0, sv.bottom() + 8.0, width() - 8.0, 14.0);
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+
+        const QRectF sv = svRect();
+        const QRectF hue = hueRect();
+
+        QPainterPath svClip;
+        svClip.addRoundedRect(sv, 10.0, 10.0);
+        p.save();
+        p.setClipPath(svClip);
+        QColor pureHue = QColor::fromHsvF(m_hue, 1.0, 1.0);
+        QLinearGradient satGrad(sv.left(), 0, sv.right(), 0);
+        satGrad.setColorAt(0.0, Qt::white);
+        satGrad.setColorAt(1.0, pureHue);
+        p.fillRect(sv, satGrad);
+
+        QLinearGradient valGrad(0, sv.top(), 0, sv.bottom());
+        valGrad.setColorAt(0.0, QColor(0, 0, 0, 0));
+        valGrad.setColorAt(1.0, QColor(0, 0, 0, 255));
+        p.fillRect(sv, valGrad);
+        p.restore();
+
+        p.setPen(QPen(QColor(0x2a, 0x2e, 0x3f), 1.0));
+        p.drawPath(svClip);
+
+        const QPointF svPos(sv.left() + m_sat * sv.width(), sv.top() + (1.0 - m_val) * sv.height());
+        p.setPen(QPen(Qt::white, 2.5));
+        p.setBrush(Qt::NoBrush);
+        p.drawEllipse(svPos, 6.0, 6.0);
+
+        QPainterPath hueClip;
+        hueClip.addRoundedRect(hue, 7.0, 7.0);
+        QLinearGradient hueGrad(hue.left(), 0, hue.right(), 0);
+        for (int i = 0; i <= 6; ++i) {
+            hueGrad.setColorAt(i / 6.0, QColor::fromHsvF(qMin(0.999, i / 6.0), 1.0, 1.0));
+        }
+        p.fillPath(hueClip, hueGrad);
+
+        const QPointF huePos(hue.left() + m_hue * hue.width(), hue.center().y());
+        p.setPen(QPen(Qt::white, 2.5));
+        p.setBrush(QColor::fromHsvF(m_hue, 1.0, 1.0));
+        p.drawEllipse(huePos, 6.5, 6.5);
+    }
+
+    void mousePressEvent(QMouseEvent *e) override
+    {
+        if (e->button() == Qt::LeftButton) {
+            m_dragMode = hueRect().adjusted(-4, -4, 4, 4).contains(e->localPos()) ? DragHue : DragSV;
+            updateFromPos(e->localPos());
+            e->accept();
+        }
+    }
+
+    void mouseMoveEvent(QMouseEvent *e) override
+    {
+        if (m_dragMode != DragNone) {
+            updateFromPos(e->localPos());
+            e->accept();
+        }
+    }
+
+    void mouseReleaseEvent(QMouseEvent *e) override
+    {
+        m_dragMode = DragNone;
+        e->accept();
+    }
+
+    void tabletEvent(QTabletEvent *event) override
+    {
+        if (event->type() == QEvent::TabletPress) {
+            m_dragMode = hueRect().adjusted(-4, -4, 4, 4).contains(event->posF()) ? DragHue : DragSV;
+            updateFromPos(event->posF());
+            event->accept();
+        } else if (event->type() == QEvent::TabletMove && m_dragMode != DragNone) {
+            updateFromPos(event->posF());
+            event->accept();
+        } else if (event->type() == QEvent::TabletRelease) {
+            m_dragMode = DragNone;
+            event->accept();
+        }
+    }
+
+private:
+    enum DragMode { DragNone, DragSV, DragHue };
+
+    void updateFromPos(const QPointF &pos)
+    {
+        if (m_dragMode == DragHue) {
+            const QRectF h = hueRect();
+            m_hue = qBound(0.0, (pos.x() - h.left()) / h.width(), 0.999);
+        } else if (m_dragMode == DragSV) {
+            const QRectF s = svRect();
+            m_sat = qBound(0.0, (pos.x() - s.left()) / s.width(), 1.0);
+            m_val = qBound(0.0, 1.0 - (pos.y() - s.top()) / s.height(), 1.0);
+        }
+        QColor qc = QColor::fromHsvF(m_hue, m_sat, m_val);
+        if (m_displayRenderer) {
+            m_currentColor = m_displayRenderer->approximateFromRenderedQColor(qc);
+        } else {
+            m_currentColor.fromQColor(qc);
+        }
+        if (m_cs) {
+            m_currentColor.convertTo(m_cs);
+        }
+        update();
+        Q_EMIT sigNewColor(m_currentColor);
+    }
+
+    const KoColorDisplayRendererInterface *m_displayRenderer {nullptr};
+    const KoColorSpace *m_cs {nullptr};
+    KoColor m_currentColor;
+    qreal m_hue {0.5};
+    qreal m_sat {0.7};
+    qreal m_val {0.8};
+    DragMode m_dragMode {DragNone};
 };
 
 KisPopupPalette::KisPopupPalette(KisViewManager* viewManager, KisCoordinatesConverter* coordinatesConverter ,KisFavoriteResourceManager* manager,
@@ -309,13 +486,13 @@ void KisPopupPalette::reconfigure()
     } else {
         m_presetSlotCount = m_maxPresetSlotCount;
     }
-    m_popupPaletteSize = config.readEntry("popuppalette/size", 385);
-    qreal selectorRadius = config.readEntry("popuppalette/selectorSize", 140) / 2.0;
+    m_popupPaletteSize = qMax<qreal>(420.0, config.readEntry("popuppalette/size", 420));
+    qreal selectorRadius = 74.0;
     
     m_showColorHistory = config.readEntry("popuppalette/showColorHistory", true);
-    m_showRotationTrack = config.readEntry("popuppalette/showRotationTrack", true);
+    m_showRotationTrack = false;
     
-    m_colorHistoryInnerRadius = selectorRadius + m_presetRingMargin;
+    m_colorHistoryInnerRadius = selectorRadius + 22.0;
     m_colorHistoryOuterRadius = m_colorHistoryInnerRadius;
     if (m_showColorHistory) {
          m_colorHistoryOuterRadius += 20;
@@ -326,59 +503,20 @@ void KisPopupPalette::reconfigure()
 
     m_mainArea->changeSize(m_popupPaletteSize, m_popupPaletteSize);
 
-    bool useVisualSelector = config.readEntry<bool>("popuppalette/usevisualcolorselector", false);
-    if (m_colorSelector) {
-        // if the selector type changed, delete it
-        bool haveVisualSelector = qobject_cast<KisVisualColorSelector*>(m_colorSelector) != 0;
-        if (useVisualSelector != haveVisualSelector) {
-            delete m_colorSelector;
-            m_colorSelector = 0;
-        }
-    }
-    if (!m_colorSelector) {
-        if (useVisualSelector) {
-            KisVisualColorSelector *selector = new KisVisualColorSelector(this);
-            selector->setAcceptTabletEvents(true);
-            connect(KisConfigNotifier::instance(), SIGNAL(configChanged()),
-                    selector, SLOT(slotConfigurationChanged()));
-            m_colorSelector = selector;
-        }
-        else {
-            m_colorSelector  = new PopupColorTriangle(m_displayRenderer, this);
-            connect(m_colorSelector, SIGNAL(requestCloseContainer()), this, SIGNAL(finished()));
-            connect(KisConfigNotifier::instance(), SIGNAL(configChanged()),
-                    m_colorSelector, SLOT(configurationChanged()));
-        }
+    if (!m_colorSelector || !dynamic_cast<PopupModernColorSelector*>(m_colorSelector)) {
+        delete m_colorSelector;
+        m_colorSelector = new PopupModernColorSelector(m_displayRenderer, this);
         m_colorSelector->setDisplayRenderer(m_displayRenderer);
-        m_colorSelector->setConfig(true,false);
         m_colorSelector->setVisible(true);
         slotDisplayConfigurationChanged();
         connect(m_colorSelector, SIGNAL(sigNewColor(KoColor)),
                 m_colorChangeCompressor.data(), SLOT(start()));
-
-    }
-
-    if (KoTriangleColorSelector *srgbColorSelector = dynamic_cast<KoTriangleColorSelector*>(m_colorSelector)) {
-        bool fixTriangleRotation = config.readEntry("popuppalette/fixTriangleRotation", false);
-        if (fixTriangleRotation) {
-            int triangleRotationAngle = config.readEntry("popuppalette/triangleRotationAngle", 0);
-            srgbColorSelector->setRotation(triangleRotationAngle);
-        }
-        else srgbColorSelector->setFollowHue(true);
     }
 
     const int auxButtonSize = 35;
     m_colorSelector->move(m_popupPaletteSize/2 - selectorRadius, m_popupPaletteSize/2 - selectorRadius);
     m_colorSelector->resize(m_popupPaletteSize - 2*m_colorSelector->x(), m_popupPaletteSize - 2*m_colorSelector->y());
-
-    // ellipse - to make sure the widget doesn't eat events meant for recent colors or brushes
-    //         - needs to be +2 pixels on every side for anti-aliasing to look nice on high dpi displays
-    // rectangle - to make sure the area doesn't extend outside of the widget
-    QRegion maskedEllipse(-2, -2, m_colorSelector->width() + 4, m_colorSelector->height() + 4, QRegion::Ellipse );
-    QRegion maskedRectangle(0, 0, m_colorSelector->width(), m_colorSelector->height(), QRegion::Rectangle);
-    QRegion maskedRegion = maskedEllipse.intersected(maskedRectangle);
-
-    m_colorSelector->setMask(maskedRegion);
+    m_colorSelector->clearMask();
 
     m_dockerHud->setFixedHeight(int(m_popupPaletteSize));
     
@@ -599,14 +737,33 @@ void KisPopupPalette::paintEvent(QPaintEvent* e)
     if (m_isOverFgBgColors) painter.restore();
     
 
-    // create a circle background that everything else will go into
+    // OLED black circle background
     QPainterPath backgroundContainer;
-
-    // draws the circle halfway into the border so that the border never goes past the bounds of the popup
     QRectF circleRect(BORDER_WIDTH/2, BORDER_WIDTH/2, m_popupPaletteSize - BORDER_WIDTH, m_popupPaletteSize - BORDER_WIDTH);
     backgroundContainer.addEllipse(circleRect);
-    painter.fillPath(backgroundContainer, palette().brush(QPalette::Window));
+    painter.fillPath(backgroundContainer, QColor(0x0d, 0x0e, 0x12));
+    painter.setPen(QPen(QColor(0x26, 0x29, 0x38), 1.5));
     painter.drawPath(backgroundContainer);
+
+    // Side Rotate handle (replaces outer wheel rotation track)
+    {
+        painter.save();
+        const QRectF rr = sideRotateRect();
+        const bool activeRot = m_isOverCanvasRotationIndicator || m_isRotatingCanvasIndicator;
+        painter.setBrush(activeRot ? QColor(0x3b, 0x82, 0xf6) : QColor(0x18, 0x1a, 0x24));
+        painter.setPen(QPen(activeRot ? QColor(0x60, 0xa5, 0xfa) : QColor(0x2e, 0x33, 0x47), 1.5));
+        painter.drawRoundedRect(rr, 10.0, 10.0);
+
+        // Draw crisp circular rotate arrow inside handle
+        const QRectF arcRect = rr.adjusted(8.0, 8.0, -8.0, -8.0);
+        painter.setPen(QPen(QColor(0xf5, 0xf7, 0xfa), 2.0, Qt::SolidLine, Qt::RoundCap));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawArc(arcRect, 35 * 16, 270 * 16);
+        const QPointF tip(arcRect.right() - 1.5, arcRect.center().y() - 3.5);
+        painter.drawLine(tip, tip + QPointF(-4.5, -1.5));
+        painter.drawLine(tip, tip + QPointF(-1.5, -4.5));
+        painter.restore();
+    }
 
     if (m_showRotationTrack) {
         painter.save();
@@ -828,6 +985,11 @@ QPainterPath KisPopupPalette::drawFgBgColorIndicator(int type) const
     return indicator;
 }
 
+QRectF KisPopupPalette::sideRotateRect() const
+{
+    return QRectF(m_popupPaletteSize - 38.0, m_popupPaletteSize * 0.5 - 17.0, 34.0, 34.0);
+}
+
 QRectF KisPopupPalette::rotationIndicatorRect(qreal rotationAngle) const
 {
     qreal paletteRadius = 0.5 * m_popupPaletteSize;
@@ -842,6 +1004,31 @@ void KisPopupPalette::mouseMoveEvent(QMouseEvent *event)
 {
     QPointF point = event->localPos();
     event->accept();
+
+    // Side Rotate icon hover & drag rotation
+    {
+        bool wasOver = m_isOverCanvasRotationIndicator;
+        m_isOverCanvasRotationIndicator = sideRotateRect().contains(point);
+        if (wasOver != m_isOverCanvasRotationIndicator) {
+            update();
+        }
+        if (m_isRotatingCanvasIndicator) {
+            const QPointF center(m_popupPaletteSize * 0.5, m_popupPaletteSize * 0.5);
+            const qreal curAngle = qAtan2(point.y() - center.y(), point.x() - center.x()) * 180.0 / M_PI;
+            qreal diff = curAngle - m_sideRotateLastAngle;
+            if (diff > 180.0) diff -= 360.0;
+            if (diff < -180.0) diff += 360.0;
+            m_sideRotateLastAngle = curAngle;
+
+            KisCanvasController *canvasController =
+                dynamic_cast<KisCanvasController*>(m_viewManager->canvasBase()->canvasController());
+            KIS_ASSERT_RECOVER_RETURN(canvasController);
+            canvasController->rotateCanvas(diff);
+            update();
+            Q_EMIT sigUpdateCanvas();
+            return;
+        }
+    }
 
     if (m_showRotationTrack) {
         // check if mouse is over the canvas rotation knob
@@ -969,6 +1156,13 @@ void KisPopupPalette::mousePressEvent(QMouseEvent *event)
     event->accept();
 
     if (event->button() == Qt::LeftButton) {
+        if (sideRotateRect().contains(event->localPos())) {
+            const QPointF center(m_popupPaletteSize * 0.5, m_popupPaletteSize * 0.5);
+            m_sideRotateLastAngle = qAtan2(event->localPos().y() - center.y(), event->localPos().x() - center.x()) * 180.0 / M_PI;
+            m_isRotatingCanvasIndicator = true;
+            update();
+            return;
+        }
         if (m_showRotationTrack) {
             if (m_isOverCanvasRotationIndicator) {
                 m_isRotatingCanvasIndicator = true;
@@ -1566,8 +1760,9 @@ QPainterPath KisPopupPalette::createPathFromPresetIndex(int index) const
     QPainterPath path;
     qreal pathX = length * qCos(qDegreesToRadians(startingAngle)) - radius;
     qreal pathY = -(length) * qSin(qDegreesToRadians(startingAngle)) - radius;
-    qreal pathDiameter = 2 * radius; // distance is used to calculate the X/Y in addition to the preset circle size
-    path.addEllipse(pathX, pathY, pathDiameter, pathDiameter);
+    qreal pathDiameter = 2 * radius;
+    const qreal cornerRadius = qMax<qreal>(6.0, pathDiameter * 0.22);
+    path.addRoundedRect(QRectF(pathX, pathY, pathDiameter, pathDiameter), cornerRadius, cornerRadius);
     return path;
 }
 

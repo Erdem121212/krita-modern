@@ -24,6 +24,7 @@ public:
 
     static bool shouldRun();
     static void markCompleted();
+    static bool installLiveComponents(QWidget *parent = nullptr);
 
 private Q_SLOTS:
     void slotNextOrFinish();
@@ -42,6 +43,7 @@ private:
     QCheckBox *m_chkKrita5Brushes {nullptr};
     QCheckBox *m_chkKrita4Brushes {nullptr};
     QCheckBox *m_chkKrita3Brushes {nullptr};
+    QCheckBox *m_chkEnableLive {nullptr};
     QLabel *m_breezeNoteLabel {nullptr};
     QPushButton *m_btnBack {nullptr};
     QPushButton *m_btnNext {nullptr};

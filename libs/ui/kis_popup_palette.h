@@ -105,6 +105,7 @@ private:
     QPainterPath drawDonutPathAngle(int, int, int);
     QPainterPath drawFgBgColorIndicator(int type) const;
     QRectF rotationIndicatorRect(qreal rotationAngle) const;
+    QRectF sideRotateRect() const;
     bool isPointInPixmap(QPointF&, int pos);
 
     QPointF drawPointOnAngle(qreal angle, qreal radius) const;
@@ -151,7 +152,8 @@ private:
     qreal m_colorHistoryOuterRadius {92.0};
     bool m_showColorHistory {true};
     qreal m_rotationTrackSize {18.0};
-    bool m_showRotationTrack {true};
+    bool m_showRotationTrack {false};
+    qreal m_sideRotateLastAngle {0.0};
     qreal m_presetRingMargin {3.0};
 
     KisRoundHudButton *m_clearColorHistoryButton {0};

@@ -13,6 +13,15 @@
 #include <QStackedWidget>
 #include <QComboBox>
 #include <QCheckBox>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QProgressDialog>
+#include <QEventLoop>
+#include <QStandardPaths>
+#include <QDir>
+#include <QFile>
+#include <QMessageBox>
 
 #include <klocalizedstring.h>
 #include <KSharedConfig>
@@ -200,6 +209,11 @@ KisFirstRunWizard::KisFirstRunWizard(QWidget *parent)
     m_breezeNoteLabel = new QLabel(QStringLiteral("Not : Breeze temaları şuanlık bozuk."), page3);
     m_breezeNoteLabel->setStyleSheet(QStringLiteral("color: palette(placeholder-text); font-size: 9pt; padding-top: 6px;"));
     p3Layout->addWidget(m_breezeNoteLabel);
+
+    m_chkEnableLive = new QCheckBox(QStringLiteral("Draworever Live (Canlı iş birliği bileşenlerini GitHub'tan indir)"), page3);
+    m_chkEnableLive->setChecked(false);
+    p3Layout->addWidget(m_chkEnableLive);
+
     p3Layout->addStretch();
     m_stack->addWidget(page3);
 
@@ -313,7 +327,13 @@ void KisFirstRunWizard::applyConfiguration()
     drawGrp.writeEntry("EnableKrita5Brushes", m_chkKrita5Brushes->isChecked());
     drawGrp.writeEntry("EnableKrita4Brushes", m_chkKrita4Brushes->isChecked());
     drawGrp.writeEntry("EnableKrita3Brushes", m_chkKrita3Brushes->isChecked());
+    drawGrp.writeEntry("LivePromptShown", true);
+    drawGrp.writeEntry("EnableDraworeverLive", m_chkEnableLive && m_chkEnableLive->isChecked());
     drawGrp.sync();
+
+    if (m_chkEnableLive && m_chkEnableLive->isChecked()) {
+        installLiveComponents(this);
+    }
 
     // Toggle Krita 3/4/5 resource bundles in KisStorageModel
     if (KisStorageModel *sm = KisStorageModel::instance()) {
@@ -333,4 +353,59 @@ void KisFirstRunWizard::applyConfiguration()
             }
         }
     }
+}
+
+bool KisFirstRunWizard::installLiveComponents(QWidget *parent)
+{
+    const QUrl liveUrl(QStringLiteral("https://github.com/Erdem121212/krita-modern/releases/latest/download/Draworever-Live-win64.zip"));
+    const QString liveDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + QStringLiteral("/live");
+    QDir().mkpath(liveDir);
+    const QString destPath = liveDir + QStringLiteral("/Draworever-Live-win64.zip");
+
+    QProgressDialog progress(
+        QStringLiteral("Downloading Draworever Live components from GitHub..."),
+        QStringLiteral("Cancel"),
+        0, 100, parent);
+    progress.setWindowTitle(QStringLiteral("Draworever Live"));
+    progress.setWindowModality(Qt::WindowModal);
+    progress.setMinimumDuration(0);
+    progress.setValue(5);
+
+    QNetworkAccessManager nam;
+    QNetworkRequest req(liveUrl);
+    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    QNetworkReply *reply = nam.get(req);
+
+    QEventLoop loop;
+    QObject::connect(reply, &QNetworkReply::downloadProgress, &progress, [&progress](qint64 received, qint64 total) {
+        if (total > 0) {
+            progress.setValue(static_cast<int>((received * 100) / total));
+        }
+    });
+    QObject::connect(&progress, &QProgressDialog::canceled, reply, &QNetworkReply::abort);
+    QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    loop.exec();
+
+    const bool ok = (reply->error() == QNetworkReply::NoError);
+    if (ok) {
+        QFile out(destPath);
+        if (out.open(QIODevice::WriteOnly)) {
+            out.write(reply->readAll());
+            out.close();
+        }
+        KConfigGroup drawGrp(KSharedConfig::openConfig(), "Draworever");
+        drawGrp.writeEntry("EnableDraworeverLive", true);
+        drawGrp.writeEntry("LiveComponentsPath", destPath);
+        drawGrp.sync();
+    } else if (reply->error() != QNetworkReply::OperationCanceledError) {
+        QMessageBox::information(
+            parent,
+            QStringLiteral("Draworever Live"),
+            QStringLiteral("Draworever Live is enabled in your configuration, and its GitHub package will be fetched automatically once published."));
+        KConfigGroup drawGrp(KSharedConfig::openConfig(), "Draworever");
+        drawGrp.writeEntry("EnableDraworeverLive", true);
+        drawGrp.sync();
+    }
+    reply->deleteLater();
+    return ok;
 }
