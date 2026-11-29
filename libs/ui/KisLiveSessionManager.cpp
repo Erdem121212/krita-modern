@@ -24,6 +24,7 @@
 #include <QPushButton>
 #include <QLabel>
 #include <QListWidget>
+#include <cmath>
 
 #include <KisViewManager.h>
 #include <KisView.h>
@@ -220,7 +221,7 @@ void KisLiveSessionManager::handleMessage(const QJsonObject &obj)
             painter.setPaintColor(KoColor(col, dev->colorSpace()));
             painter.setAntiAliasPolygonFill(true);
             const QPointF delta = p2 - p1;
-            const int steps = qMax(1, static_cast<int>(qHypot(delta.x(), delta.y()) / qMax(1.0, sz * 0.25)));
+            const int steps = qMax(1, static_cast<int>(std::hypot(delta.x(), delta.y()) / qMax(1.0, sz * 0.25)));
             for (int s = 0; s <= steps; ++s) {
                 const qreal t = static_cast<qreal>(s) / steps;
                 const QPointF pt = p1 + delta * t;
