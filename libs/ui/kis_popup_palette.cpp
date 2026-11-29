@@ -99,7 +99,6 @@ public:
         , m_cs(KoColorSpaceRegistry::instance()->rgb8())
     {
         setMouseTracking(true);
-        setAcceptTabletEvents(true);
         m_currentColor = KoColor(Qt::white, m_cs);
     }
 
