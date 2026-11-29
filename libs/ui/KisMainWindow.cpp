@@ -134,6 +134,8 @@
 #include "kis_mainwindow_observer.h"
 #include "kis_node.h"
 #include "KisOpenPane.h"
+#include "KisLiveSessionManager.h"
+#include "KisFirstRunWizard.h"
 #include "kis_paintop_box.h"
 #include "KisPart.h"
 #include "KisResourceServerProvider.h"
@@ -737,6 +739,20 @@ KisMainWindow::KisMainWindow(QUuid uuid)
     connect(shopAction, &QAction::triggered, this, [this]() {
         KisBrushShopDialog dlg(this);
         dlg.exec();
+    });
+
+    QAction *liveAction = menuBar()->addAction(QStringLiteral("Live"));
+    connect(liveAction, &QAction::triggered, this, [this]() {
+        const QString liveExe = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
+                                + QStringLiteral("/live/draworever-live-server.exe");
+        const QString binExe = QCoreApplication::applicationDirPath() + QStringLiteral("/draworever-live-server.exe");
+        if (!QFile::exists(liveExe) && !QFile::exists(binExe)) {
+            if (QMessageBox::question(this, QStringLiteral("Draworever Live"),
+                    QStringLiteral("Draworever Live components are not installed yet. Download from GitHub now?")) == QMessageBox::Yes) {
+                KisFirstRunWizard::installLiveComponents(this);
+            }
+        }
+        KisLiveSessionManager::instance()->showLiveDialog(this, viewManager());
     });
 
     // Far-right Import button on MenuBar (visible when a canvas is active)

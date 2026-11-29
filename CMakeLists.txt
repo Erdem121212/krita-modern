@@ -1802,4 +1802,6 @@ elseif(ANDROID)
     message(STATUS "You can export a target by specifying -DQTANDROID_EXPORTED_TARGET=<targetname> and -DANDROID_APK_DIR=<paths>")
 endif()
 
+add_subdirectory(tools/draworever-live-server)
+
 ki18n_install(po)

@@ -97,6 +97,17 @@ jobs:
           python -u build-tools/ci-scripts/build-windows-package.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Package Draworever Live Module
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path live-pkg | Out-Null
+          $liveExe = Get-ChildItem -Recurse -Filter "draworever-live-server.exe" | Select-Object -First 1
+          if ($liveExe) {
+            Copy-Item $liveExe.FullName -Destination "live-pkg/draworever-live-server.exe"
+          }
+          @{ version = "1.0.6"; component = "Draworever Live" } | ConvertTo-Json | Set-Content "live-pkg/live-manifest.json"
+          Compress-Archive -Path "live-pkg/*" -DestinationPath "Draworever-Live-win64.zip" -Force
+
       - name: Upload Windows Portable Package
         uses: actions/upload-artifact@v4
         with:
@@ -104,3 +115,10 @@ jobs:
           path: |
             *.zip
             *.exe
+            !Draworever-Live-win64.zip
+
+      - name: Upload Draworever Live Package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Draworever-Live-win64
+          path: Draworever-Live-win64.zip

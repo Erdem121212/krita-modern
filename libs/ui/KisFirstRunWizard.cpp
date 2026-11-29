@@ -22,6 +22,7 @@
 #include <QDir>
 #include <QFile>
 #include <QMessageBox>
+#include <QProcess>
 
 #include <klocalizedstring.h>
 #include <KSharedConfig>
@@ -393,6 +394,13 @@ bool KisFirstRunWizard::installLiveComponents(QWidget *parent)
             out.write(reply->readAll());
             out.close();
         }
+#ifdef Q_OS_WIN
+        QProcess::execute(QStringLiteral("powershell"), {
+            QStringLiteral("-NoProfile"),
+            QStringLiteral("-Command"),
+            QStringLiteral("Expand-Archive -Path '%1' -DestinationPath '%2' -Force").arg(destPath, liveDir)
+        });
+#endif
         KConfigGroup drawGrp(KSharedConfig::openConfig(), "Draworever");
         drawGrp.writeEntry("EnableDraworeverLive", true);
         drawGrp.writeEntry("LiveComponentsPath", destPath);

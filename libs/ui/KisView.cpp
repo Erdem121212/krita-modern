@@ -6,6 +6,9 @@
  */
 
 #include "KisView.h"
+#include "KisLiveSessionManager.h"
+#include <kis_paintop_preset.h>
+#include <QElapsedTimer>
 
 #include "KisView_p.h"
 
@@ -239,6 +242,73 @@ KisView::KisView(KisDocument *document, KisViewManager *viewManager, QWidget *pa
     d->paintingAssistantsDecoration = new KisPaintingAssistantsDecoration(this);
     d->canvas.addDecoration(d->paintingAssistantsDecoration);
     d->paintingAssistantsDecoration->setVisible(true);
+
+    // Draworever Live cursor decoration & mouse/pen input observer
+    {
+        KisLiveCanvasDecoration *liveDeco = new KisLiveCanvasDecoration(this);
+        d->canvas.addDecoration(liveDeco);
+        class LiveCanvasObserver : public QObject {
+        public:
+            LiveCanvasObserver(KisView *v, KisCanvas2 *c) : QObject(v), m_view(v), m_canvas(c) {
+                m_tabletTimer.start();
+            }
+        protected:
+            bool eventFilter(QObject *, QEvent *ev) override {
+                auto *mgr = KisLiveSessionManager::instance();
+                if (!mgr->isConnected() || !m_canvas || !m_canvas->coordinatesConverter()) {
+                    return false;
+                }
+                const auto *conv = m_canvas->coordinatesConverter();
+                if (ev->type() == QEvent::TabletPress || ev->type() == QEvent::TabletMove || ev->type() == QEvent::TabletRelease) {
+                    auto *te = static_cast<QTabletEvent*>(ev);
+                    m_tabletTimer.restart();
+                    const QPointF docPos = conv->widgetToDocument(te->posF());
+                    mgr->sendCursorState(docPos, true, true);
+                    if (ev->type() == QEvent::TabletPress) {
+                        m_drawing = true;
+                        m_lastDocPos = docPos;
+                    } else if (ev->type() == QEvent::TabletMove && m_drawing && (te->pressure() > 0.01)) {
+                        QColor col = m_view->resourceProvider() ? m_view->resourceProvider()->fgColor().toQColor() : Qt::white;
+                        qreal sz = (m_view->resourceProvider() && m_view->resourceProvider()->currentPreset())
+                            ? m_view->resourceProvider()->currentPreset()->settings()->paintOpSize() : 6.0;
+                        mgr->sendStrokeSegment(m_lastDocPos, docPos, col, sz);
+                        m_lastDocPos = docPos;
+                    } else if (ev->type() == QEvent::TabletRelease) {
+                        m_drawing = false;
+                    }
+                } else if (ev->type() == QEvent::MouseMove || ev->type() == QEvent::MouseButtonPress || ev->type() == QEvent::MouseButtonRelease) {
+                    if (m_tabletTimer.elapsed() < 250) return false;
+                    auto *me = static_cast<QMouseEvent*>(ev);
+                    const QPointF docPos = conv->widgetToDocument(me->localPos());
+                    mgr->sendCursorState(docPos, false, true);
+                    if (ev->type() == QEvent::MouseButtonPress && me->button() == Qt::LeftButton) {
+                        m_drawing = true;
+                        m_lastDocPos = docPos;
+                    } else if (ev->type() == QEvent::MouseMove && m_drawing && (me->buttons() & Qt::LeftButton)) {
+                        QColor col = m_view->resourceProvider() ? m_view->resourceProvider()->fgColor().toQColor() : Qt::white;
+                        qreal sz = (m_view->resourceProvider() && m_view->resourceProvider()->currentPreset())
+                            ? m_view->resourceProvider()->currentPreset()->settings()->paintOpSize() : 6.0;
+                        mgr->sendStrokeSegment(m_lastDocPos, docPos, col, sz);
+                        m_lastDocPos = docPos;
+                    } else if (ev->type() == QEvent::MouseButtonRelease) {
+                        m_drawing = false;
+                    }
+                } else if (ev->type() == QEvent::Leave) {
+                    mgr->sendCursorState(QPointF(), m_tabletTimer.elapsed() < 250, false);
+                }
+                return false;
+            }
+        private:
+            KisView *m_view;
+            KisCanvas2 *m_canvas;
+            QElapsedTimer m_tabletTimer;
+            bool m_drawing {false};
+            QPointF m_lastDocPos;
+        };
+        if (QWidget *cw = d->canvas.canvasWidget()) {
+            cw->installEventFilter(new LiveCanvasObserver(this, &d->canvas));
+        }
+    }
 
     d->showFloatingMessage = cfg.showCanvasMessages();
     slotScreenOrResolutionChanged();
